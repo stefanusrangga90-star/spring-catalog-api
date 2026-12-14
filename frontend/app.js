@@ -1,4 +1,10 @@
 const API_URL = 'http://localhost:8081/api/products';
+const TOKEN_KEY = 'jwtToken';
+
+const token = localStorage.getItem(TOKEN_KEY);
+if (!token) {
+    window.location.href = 'login.html';
+}
 
 const productForm = document.getElementById('productForm');
 const productIdInput = document.getElementById('productId');
@@ -14,9 +20,19 @@ const listNotice = document.getElementById('listNotice');
 const connectionStatus = document.getElementById('connectionStatus');
 const connectionText = document.getElementById('connectionText');
 const refreshButton = document.getElementById('refreshButton');
+const logoutButton = document.getElementById('logoutButton');
 
 let products = [];
 let editingId = null;
+
+function logout() {
+    localStorage.removeItem(TOKEN_KEY);
+    window.location.href = 'login.html';
+}
+
+if (logoutButton) {
+    logoutButton.addEventListener('click', logout);
+}
 
 function showNotice(element, message, type) {
     element.textContent = message;
@@ -30,7 +46,24 @@ function clearNotice(element) {
 }
 
 async function requestApi(url, options = {}) {
-    const response = await fetch(url, options);
+    const currentToken = localStorage.getItem(TOKEN_KEY);
+    if (!currentToken) {
+        logout();
+        return;
+    }
+
+    const headers = {
+        ...(options.headers || {}),
+        'Authorization': `Bearer ${currentToken}`
+    };
+
+    const response = await fetch(url, { ...options, headers });
+
+    if (response.status === 401 || response.status === 403) {
+        logout();
+        throw new Error('Sesi berakhir atau tidak terotorisasi. Silakan login ulang.');
+    }
+
     if (response.ok) {
         return response.status === 204 ? null : response.json();
     }
